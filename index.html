@@ -1,0 +1,362 @@
+
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Трекер сделок — PWA</title>
+  <meta name="theme-color" content="#0f172a"/>
+  <link rel="manifest" href="./manifest.json">
+  <style>
+    :root{
+      --bg:#0f172a; --card:#0b1220; --muted:#9ca3af; --text:#e6eef8;
+      --accent:#06b6d4; --green:#16a34a; --red:#ef4444; --blue:#2563eb;
+      --surface:#071025;
+    }
+    @media (prefers-color-scheme: light){
+      :root{
+        --bg:#f3f4f6; --card:#ffffff; --muted:#6b7280; --text:#0f172a;
+        --accent:#0ea5a4; --green:#16a34a; --red:#dc2626; --blue:#2563eb; --surface:#ffffff;
+      }
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter, Roboto, system-ui, -apple-system, 'Segoe UI', Arial; background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased;}
+    .app{max-width:1100px;margin:20px auto;padding:18px;}
+    .top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px;}
+    h1{font-size:18px;margin:0}
+    .controls{display:flex;gap:8px;align-items:center}
+    .btn{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--text);padding:8px 10px;border-radius:8px;cursor:pointer}
+    .btn.primary{background:var(--accent);color:#021; border:0}
+    .card{background:var(--card);border-radius:12px;padding:12px;border:1px solid rgba(255,255,255,0.03);margin-bottom:12px}
+    .muted{color:var(--muted);font-size:13px}
+    .layout{display:flex;gap:12px;align-items:flex-start}
+    .main{flex:1}
+    .aside{width:320px}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:8px;border-bottom:1px solid rgba(255,255,255,0.02);vertical-align:middle;text-align:left}
+    thead th{color:var(--muted);font-weight:600}
+    .small{font-size:12px;color:var(--muted)}
+    details{margin-bottom:8px;border-radius:8px;overflow:hidden}
+    summary{padding:10px 12px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent)}
+    .day-body{padding:12px;background:linear-gradient(180deg, transparent, rgba(0,0,0,0.02))}
+    .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+    .svgwrap{height:160px;display:flex;align-items:center;justify-content:center}
+    .totals{font-size:13px;display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center}
+    .pill{display:inline-block;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,0.03);font-size:12px}
+    .meta{font-size:13px;color:var(--muted)}
+    .file{display:none}
+    input[type="file"]{display:none}
+    .footer{font-size:12px;color:var(--muted);margin-top:8px}
+    .center{display:flex;gap:8px;align-items:center}
+    .icon{width:18px;height:18px;display:inline-block;vertical-align:middle}
+    .badge{font-size:12px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,0.03)}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top">
+      <div>
+        <h1>Трекер сделок: практика до 2026 (Мартингейл ≤ 2 перекрытия)</h1>
+        <div class="muted">Цель: проходимость &gt; 95% с учётом 2 перекрытий — демо до 2026. Данные сохраняются локально.</div>
+      </div>
+      <div class="controls">
+        <button id="installBtn" class="btn">Установить</button>
+        <button id="exportBtn" class="btn">Экспорт</button>
+        <label class="btn"><input id="importInput" type="file" accept="application/json" class="file">Импорт</label>
+        <button id="resetBtn" class="btn">Сбросить</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="main">
+        <!-- Months will be injected here -->
+        <div id="monthsRoot"></div>
+
+        <div class="card">
+          <h2 style="margin-top:0;margin-bottom:8px">Суммарный отчёт и диаграммы (всё время)</h2>
+          <div id="overallRoot"></div>
+        </div>
+      </div>
+
+      <aside class="aside">
+        <div class="card">
+          <h3 style="margin:0 0 8px 0">Быстрые итоги</h3>
+          <table><thead><tr><th>Месяц</th><th style="width:48px">+</th><th style="width:48px">–</th><th style="width:64px">Всего</th></tr></thead><tbody id="quickTbody"></tbody></table>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 8px 0">Цели и дисциплина</h3>
+          <ul id="goalsList" class="small"></ul>
+          <div class="footer">Правила предзаполнены и сохраняются в LocalStorage.</div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 8px 0">Сводка (всё время)</h3>
+          <div>Всего сделок: <b id="overallTotal">0</b></div>
+          <div>Плюсов: <b id="overallPlus" style="color:var(--green)">0</b></div>
+          <div>Минусов: <b id="overallMinus" style="color:var(--red)">0</b></div>
+          <div style="margin-top:6px">Проходимость: <b id="overallRate">0%</b></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+<script>
+/* --- Config --- */
+const STORAGE_KEY = 'trade-tracker-v2';
+const MONTHS = [
+  { year:2025, month:8, startDay:14 },
+  { year:2025, month:9, startDay:1 },
+  { year:2025, month:10, startDay:1 },
+  { year:2025, month:11, startDay:1 },
+  { year:2025, month:12, startDay:1 },
+  { year:2026, month:1, startDay:1 },
+];
+const DEFAULT_GOALS = [
+  "Только демо-счёт до 2026 года, независимо от результатов.",
+  "Стратегия: Мартингейл, максимум 2 перекрытия, общий риск ≤ 5%.",
+  "Ежедневная практика: привычка важнее эмоций.",
+  "Порог проходимости для перехода на реал: > 95%."
+];
+/* --- Helpers --- */
+const pad = n => String(n).padStart(2,'0');
+const ymdKey = (y,m,d) => `${y}-${pad(m)}-${pad(d)}`;
+const daysInMonth = (y,m) => new Date(y,m,0).getDate();
+const monthLabel = (y,m) => {
+  const s = new Date(y,m-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+  return (s[0]||'').toUpperCase()+s.slice(1);
+};
+/* --- Storage --- */
+function loadData(){ try{ return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }catch(e){ return {}; } }
+function saveData(d){ localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }
+/* --- Calculations --- */
+function computeSummary(trades){
+  const arr = trades || [];
+  const total = arr.length;
+  const plus = arr.filter(t=>t.result==='plus').length;
+  const minus = arr.filter(t=>t.result==='minus').length;
+  const o0 = arr.filter(t=>t.result==='plus' && t.overlays===0).length;
+  const o1 = arr.filter(t=>t.result==='plus' && t.overlays===1).length;
+  const o2 = arr.filter(t=>t.result==='plus' && t.overlays===2).length;
+  return { total, plus, minus, overlays:{0:o0,1:o1,2:o2} };
+}
+function sumSummaries(list){
+  const acc = { total:0, plus:0, minus:0, overlays:{0:0,1:0,2:0} };
+  for(const s of list){ acc.total+=s.total; acc.plus+=s.plus; acc.minus+=s.minus; acc.overlays[0]+=s.overlays[0]; acc.overlays[1]+=s.overlays[1]; acc.overlays[2]+=s.overlays[2]; }
+  return acc;
+}
+/* --- Simple SVG pie --- */
+function drawPie(el, slices){
+  const W=200,H=200,R=82,CX=W/2,CY=H/2;
+  const total = slices.reduce((a,s)=>a+s.value,0) || 1;
+  let a0 = -Math.PI/2;
+  const ns='http://www.w3.org/2000/svg'; el.innerHTML='';
+  const svg = document.createElementNS(ns,'svg'); svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.style.width='100%'; svg.style.height='100%';
+  for(const s of slices){
+    const a1 = a0 + (s.value/total)*Math.PI*2;
+    const x0 = CX + R*Math.cos(a0), y0 = CY + R*Math.sin(a0);
+    const x1 = CX + R*Math.cos(a1), y1 = CY + R*Math.sin(a1);
+    const large = (a1-a0) > Math.PI ? 1:0;
+    const path = document.createElementNS(ns,'path');
+    const d = `M ${CX} ${CY} L ${x0} ${y0} A ${R} ${R} 0 ${large} 1 ${x1} ${y1} Z`;
+    path.setAttribute('d', d);
+    path.setAttribute('fill', s.color);
+    path.setAttribute('opacity', s.value===0?0.25:1);
+    svg.appendChild(path);
+    a0 = a1;
+  }
+  el.appendChild(svg);
+}
+
+/* --- App --- */
+let DATA = loadData();
+if(!DATA.__goals) DATA.__goals = DEFAULT_GOALS;
+saveData(DATA);
+
+function render(){
+  // goals
+  const gl = document.getElementById('goalsList'); gl.innerHTML=''; (DATA.__goals||[]).forEach(g=>{ const li=document.createElement('li'); li.textContent=g; gl.appendChild(li); });
+
+  // quick months
+  const quickTbody = document.getElementById('quickTbody'); quickTbody.innerHTML='';
+  const monthsRoot = document.getElementById('monthsRoot'); monthsRoot.innerHTML='';
+
+  const allMonthSummaries = [];
+
+  for(const m of MONTHS){
+    const dim = daysInMonth(m.year,m.month);
+    const days = [];
+    for(let d=m.startDay; d<=dim; d++) days.push(d);
+    const daySummaries = days.map(d=> computeSummary(DATA[ ymdKey(m.year,m.month,d) ] || []));
+    const monthSummary = sumSummaries(daySummaries);
+    allMonthSummaries.push(monthSummary);
+
+    // quick row
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${monthLabel(m.year,m.month)}</td><td>${monthSummary.plus}</td><td>${monthSummary.minus}</td><td>${monthSummary.total}</td>`;
+    quickTbody.appendChild(tr);
+
+    // month card
+    const wrap = document.createElement('div'); wrap.className='card';
+    const head = document.createElement('div'); head.className='card-head';
+    const monthRate = (monthSummary.plus + monthSummary.minus) ? ((monthSummary.plus/(monthSummary.plus+monthSummary.minus))*100).toFixed(1)+'%' : '—';
+    head.innerHTML = `<h3 style="margin:0">${monthLabel(m.year,m.month)}</h3><div class="small muted-note">(+ ${monthSummary.plus} / - ${monthSummary.minus}) — ${monthRate}</div>`;
+    const body = document.createElement('div'); body.className='card-body';
+
+    // append days
+    for(const d of days){
+      const dk = ymdKey(m.year,m.month,d);
+      const daySum = computeSummary(DATA[dk] || []);
+
+      const details = document.createElement('details');
+      const dateStr = new Date(m.year,m.month-1,d).toLocaleDateString('ru-RU',{day:'2-digit', month:'long', year:'numeric', weekday:'short'});
+      details.innerHTML = `<summary><div>${dateStr}</div><div class="small muted-note">(+ ${daySum.plus} / - ${daySum.minus})</div></summary>`;
+
+      const inner = document.createElement('div'); inner.className='day-body';
+
+      // controls
+      const controls = document.createElement('div'); controls.style.display='flex'; controls.style.gap='8px'; controls.style.alignItems='center'; controls.style.marginBottom='8px';
+      const addBtn = document.createElement('button'); addBtn.className='btn primary'; addBtn.textContent='+ Добавить сделку'; addBtn.onclick = ()=>{ addTrade(dk); };
+      const hint = document.createElement('div'); hint.className='muted small'; hint.textContent = 'Нажимай на +/–. Перекрытия видны только для плюсов.';
+      controls.appendChild(addBtn); controls.appendChild(hint);
+      inner.appendChild(controls);
+
+      // trades table
+      const tbl = document.createElement('table'); tbl.innerHTML = `<thead><tr><th>№</th><th style="width:80px">Минусы</th><th style="width:80px">Плюсы</th><th style="width:140px">Перекрытия</th><th style="width:80px">Действия</th></tr></thead><tbody></tbody>`;
+      const tb = tbl.querySelector('tbody');
+
+      function syncTable(){
+        tb.innerHTML='';
+        const list = DATA[dk] || [];
+        list.forEach((t, idx)=>{
+          const row = document.createElement('tr');
+          const minusBtn = `<button class="btn ${t.result==='minus'?'danger':''}" data-act="minus">${t.result==='minus'?'–':''}</button>`;
+          const plusBtn = `<button class="btn ${t.result==='plus'?'primary':''}" data-act="plus">${t.result==='plus'? '+' : ''}</button>`;
+          const overlaysCell = (t.result==='plus') ? `<select data-act="overlay" class="select"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select>` : `<span class="small muted-note">—</span>`;
+          row.innerHTML = `<td>Сделка ${idx+1}</td><td>${minusBtn}</td><td>${plusBtn}</td><td>${overlaysCell}</td><td><button class="btn" data-act="del">Удалить</button></td>`;
+          // attach handlers
+          const btnMinus = row.querySelector('button[data-act="minus"]');
+          const btnPlus = row.querySelector('button[data-act="plus"]');
+          const sel = row.querySelector('select[data-act="overlay"]');
+          const btnDel = row.querySelector('button[data-act="del"]');
+          if(sel) sel.value = String(t.overlays ?? 0);
+          btnMinus.onclick = ()=>{ toggleResult(dk, idx, 'minus'); };
+          btnPlus.onclick = ()=>{ toggleResult(dk, idx, 'plus'); };
+          if(sel) sel.onchange = (e)=>{ updateOverlay(dk, idx, Number(e.target.value)); };
+          btnDel.onclick = ()=>{ removeTrade(dk, idx); };
+          tb.appendChild(row);
+        });
+        if((DATA[dk]||[]).length===0){
+          const r = document.createElement('tr'); r.innerHTML = `<td colspan="5" class="muted-note">Пока нет сделок</td>`; tb.appendChild(r);
+        }
+        updateDaySummary();
+      }
+
+      inner.appendChild(tbl);
+
+      // day stats and charts
+      const statsWrap = document.createElement('div'); statsWrap.className='grid3'; statsWrap.style.marginTop='10px';
+      const dayTable = document.createElement('div'); dayTable.className='card'; dayTable.innerHTML = `<div class="card-body"><div class="totals" id="dtot"></div></div>`;
+      const pm = document.createElement('div'); pm.className='card'; pm.innerHTML = `<div class="card-body"><div class="svgwrap" id="dpm"></div></div>`;
+      const ov = document.createElement('div'); ov.className='card'; ov.innerHTML = `<div class="card-body"><div class="svgwrap" id="dov"></div></div>`;
+      statsWrap.appendChild(dayTable); statsWrap.appendChild(pm); statsWrap.appendChild(ov);
+      inner.appendChild(statsWrap);
+
+      function updateDaySummary(){
+        const s = computeSummary(DATA[dk] || []);
+        const dtot = dayTable.querySelector('#dtot');
+        dtot.innerHTML = ''+ row('Суммарное количество сделок', s.total) + row('Суммарное количество Плюсов', s.plus) + row('Суммарное количество Минусов', s.minus) + row('Суммарное количество перекрытий (только для +)', s.overlays[0]+s.overlays[1]+s.overlays[2]) + subrow('0', s.overlays[0]) + subrow('1', s.overlays[1]) + subrow('2', s.overlays[2]);
+        drawPie(pm.querySelector('#dpm'), [{value:s.plus,color:'#16a34a'},{value:s.minus,color:'#dc2626'}]);
+        drawPie(ov.querySelector('#dov'), [{value:s.overlays[0],color:'#16a34a'},{value:s.overlays[1],color:'#2563eb'},{value:s.overlays[2],color:'#dc2626'}]);
+      }
+
+      function row(n,v){ return `<div>${n}</div><div><b>${v}</b></div>`; }
+      function subrow(n,v){ return `<div style="padding-left:12px">${n}</div><div>${v}</div>`; }
+
+      details.appendChild(inner);
+      body.appendChild(details);
+
+      // functions for this day
+      function addTrade(dk){ const list = (DATA[dk]||[]).slice(); list.push({id:Date.now()+Math.random(), result:null, overlays:0}); DATA[dk]=list; saveData(DATA); render(); }
+      function toggleResult(dk, idx, kind){ const list=(DATA[dk]||[]).slice(); if(!list[idx]) return; list[idx].result = (list[idx].result===kind? null : kind); DATA[dk]=list; saveData(DATA); render(); }
+      function updateOverlay(dk, idx, val){ const list=(DATA[dk]||[]).slice(); if(!list[idx]) return; list[idx].overlays = val; DATA[dk]=list; saveData(DATA); render(); }
+      function removeTrade(dk, idx){ const list=(DATA[dk]||[]).slice(); list.splice(idx,1); DATA[dk]=list; saveData(DATA); render(); }
+
+      // initial sync for this day
+      syncTable();
+
+    } // end days loop
+
+    wrap.appendChild(head); wrap.appendChild(body); monthsRoot.appendChild(wrap);
+  } // end months loop
+
+  // overall
+  const allKeys = Object.keys(DATA).filter(k => !k.startsWith('__'));
+  const summaries = allKeys.map(k=> computeSummary(DATA[k]||[]));
+  const overall = sumSummaries(summaries);
+  document.getElementById('overallTotal').textContent = overall.total;
+  document.getElementById('overallPlus').textContent = overall.plus;
+  document.getElementById('overallMinus').textContent = overall.minus;
+  const rate = (overall.plus + overall.minus) ? ( (overall.plus/(overall.plus+overall.minus))*100 ).toFixed(1) + '%' : '—';
+  document.getElementById('overallRate').textContent = rate;
+
+  // overall charts
+  const oRoot = document.getElementById('overallRoot'); oRoot.innerHTML='';
+  const grid = document.createElement('div'); grid.className='grid3';
+  const t = document.createElement('div'); t.className='card'; t.innerHTML = `<div class="card-body"><div class="totals" id="ot"></div></div>`;
+  const p1 = document.createElement('div'); p1.className='card'; p1.innerHTML = `<div class="card-body"><div class="svgwrap" id="op1"></div></div>`;
+  const p2 = document.createElement('div'); p2.className='card'; p2.innerHTML = `<div class="card-body"><div class="svgwrap" id="op2"></div></div>`;
+  t.querySelector('#ot').innerHTML = ''+ row('Суммарное количество сделок', overall.total) + row('Суммарное количество Плюсов', overall.plus) + row('Суммарное количество Минусов', overall.minus) + row('Суммарное количество перекрытий (только для +)', overall.overlays[0]+overall.overlays[1]+overall.overlays[2]) + subrow('0',overall.overlays[0]) + subrow('1',overall.overlays[1]) + subrow('2',overall.overlays[2]);
+  drawPie(p1.querySelector('#op1'), [{value:overall.plus,color:'#16a34a'},{value:overall.minus,color:'#dc2626'}]);
+  drawPie(p2.querySelector('#op2'), [{value:overall.overlays[0],color:'#16a34a'},{value:overall.overlays[1],color:'#2563eb'},{value:overall.overlays[2],color:'#dc2626'}]);
+  grid.appendChild(t); grid.appendChild(p1); grid.appendChild(p2); oRoot.appendChild(grid);
+}
+
+/* Toolbar actions */
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const blob = new Blob([JSON.stringify(DATA, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = `trades-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(url);
+});
+document.getElementById('importInput').addEventListener('change', (e)=>{
+  const f = e.target.files && e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    try{
+      const parsed = JSON.parse(r.result);
+      if(typeof parsed !== 'object' || parsed===null) throw new Error('invalid');
+      DATA = parsed;
+      if(!DATA.__goals) DATA.__goals = DEFAULT_GOALS;
+      saveData(DATA); render();
+    }catch(err){ alert('Не удалось прочитать файл JSON'); }
+  };
+  r.readAsText(f); e.target.value = '';
+});
+document.getElementById('resetBtn').addEventListener('click', ()=>{ if(confirm('Сбросить все данные?')){ DATA = { __goals: DEFAULT_GOALS }; saveData(DATA); render(); } });
+
+/* Installation prompt */
+let deferredPrompt;
+const installBtn = document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt', (e)=>{
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.style.display = 'inline-block';
+});
+installBtn.addEventListener('click', async ()=>{
+  if(!deferredPrompt) { alert('Установка доступна из меню браузера.'); return; }
+  deferredPrompt.prompt();
+  const choice = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+});
+
+/* Service worker registration */
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').then(()=>console.log('SW registered')).catch(()=>console.warn('SW failed'));
+}
+
+/* init */
+(function tests(){ const s = computeSummary([{result:'plus',overlays:0},{result:'plus',overlays:2},{result:'minus',overlays:1}]); console.assert(s.total===3 && s.plus===2 && s.minus===1); })();
+render();
+</script>
+</body>
+</html>
